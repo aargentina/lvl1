@@ -27,7 +27,7 @@
 		},
 		{
 			"source": "/legal/terms",
-			"destination": "/legal#terms",
+			"destination": "/legal",
 			"permanent": false
 		},
 		{
