@@ -1,7 +1,6 @@
 /**
  * The one Level One policy page at /legal (owner decisions 2026-11-23 and 2026-11-24: one page,
  * minimum copy, no promises we do not need to make). Meta and other connected services link here.
- * Copy reviewed by Codex (gpt-6-astra, read-only) against the source code.
  */
 export const LEGAL_CONTACT = 'info@levelonegamepub.com';
 
