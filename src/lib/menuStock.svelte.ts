@@ -20,9 +20,10 @@ export const menuStock = stock;
 // Stock is read once when a menu page opens and once each time the page comes
 // back on screen (phone unlocked, tab reselected). There is no timer: a timer
 // made one open menu ask every 30 s, about 100K requests a month.
-// Menu sections on one page all call this together; skip a second read that
-// starts this soon after the first.
-const SAME_OPEN_MS = 2_000;
+// Skip a read that starts within a minute of the last one: menu sections on
+// one page all call this together, and a phone that flips between apps must
+// not send a burst of reads.
+const MIN_READ_GAP_MS = 60_000;
 
 let listening = false;
 let inFlight = false;
@@ -31,7 +32,7 @@ let lastLoadAt = -Infinity;
 const onStockPage = () => isStockRoute(window.location.pathname);
 
 async function load() {
-	if (inFlight || Date.now() - lastLoadAt < SAME_OPEN_MS) return;
+	if (inFlight || Date.now() - lastLoadAt < MIN_READ_GAP_MS) return;
 	inFlight = true;
 	lastLoadAt = Date.now();
 	try {

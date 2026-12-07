@@ -267,6 +267,12 @@ test('in the browser', async (t) => {
 			assert.equal(reads, 1);
 			assert.equal(intervals, 0);
 
+			// A quick app switch within a minute reads nothing.
+			now += 5_000;
+			onVisible();
+			await settle();
+			assert.equal(reads, 1);
+
 			// Hidden pages read nothing; coming back on screen reads once.
 			globalThis.document.visibilityState = 'hidden';
 			comeBack();
