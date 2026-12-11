@@ -8,9 +8,34 @@
 	import Header from '$lib/components/Header.svelte';
 	import Footer from '$lib/components/Footer.svelte';
 	import { dev } from '$app/environment';
-	import { inject } from '@vercel/analytics';
+	import { inject, track } from '@vercel/analytics';
+	import { onMount } from 'svelte';
+	import { clickEventForHref, placeFor } from '$lib/clickEvents';
 
 	inject({ mode: dev ? 'development' : 'production' });
+
+	// One delegated listener counts reservation, call, directions and shop clicks,
+	// including links that come from Prismic content. It never blocks navigation.
+	onMount(() => {
+		const onClick = (event: MouseEvent) => {
+			try {
+				const target = event.target;
+				if (!(target instanceof Element)) return;
+				const link = target.closest('a[href]');
+				if (!link) return;
+				const name = clickEventForHref(link.getAttribute('href'), window.location.href);
+				if (!name) return;
+				track(name, {
+					place: placeFor(!!link.closest('footer'), !!link.closest('main')),
+					path: window.location.pathname
+				});
+			} catch {
+				// Analytics must never break a click.
+			}
+		};
+		document.addEventListener('click', onClick, { capture: true });
+		return () => document.removeEventListener('click', onClick, { capture: true });
+	});
 
 	let { children } = $props();
 
