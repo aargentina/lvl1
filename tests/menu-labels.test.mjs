@@ -192,15 +192,31 @@ test('in the browser', async (t) => {
 	);
 
 	const realFetch = globalThis.fetch;
-	let tick = () => {};
+	// No timer any more: stock is read when a menu opens and when the page
+	// comes back on screen. `comeBack` fires that visibility event.
+	let onVisible = () => {};
+	let intervals = 0;
 	globalThis.window = {
 		location: { pathname: '/food', search: '', hostname: 'localhost' },
-		setInterval: (callback) => {
-			tick = callback;
+		setInterval: () => {
+			intervals += 1;
 			return 0;
 		}
 	};
-	globalThis.document = { visibilityState: 'visible' };
+	globalThis.document = {
+		visibilityState: 'visible',
+		addEventListener: (type, callback) => {
+			if (type === 'visibilitychange') onVisible = callback;
+		}
+	};
+	// Each read is far enough after the last one to pass the same-open guard.
+	let now = Date.now();
+	t.mock.method(Date, 'now', () => now);
+	const comeBack = () => {
+		now += 60_000;
+		onVisible();
+	};
+	let reads = 0;
 
 	const feed = (items) => ({
 		ok: true,
@@ -211,7 +227,10 @@ test('in the browser', async (t) => {
 		Response.json(
 			feed([{ key: 'house-salad', name: 'House Salad', unavailable: true, source: 'toast' }])
 		);
-	globalThis.fetch = (...args) => respond(...args);
+	globalThis.fetch = (...args) => {
+		reads += 1;
+		return respond(...args);
+	};
 	const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
 
 	try {
@@ -229,10 +248,57 @@ test('in the browser', async (t) => {
 				throw new Error('fixture outage');
 			};
 			for (let attempt = 0; attempt < 10; attempt += 1) {
-				tick();
+				comeBack();
 				await settle();
 			}
 			assert.equal(menuStock.byKey['house-salad'].unavailable, true);
+		});
+
+		await t.test('reads once per open and when back on screen, with no timer', async () => {
+			respond = async () => Response.json(feed([]));
+			now += 60_000;
+			reads = 0;
+
+			// Several menu sections on one page start together: one read.
+			startMenuStockPolling();
+			startMenuStockPolling();
+			startMenuStockPolling();
+			await settle();
+			assert.equal(reads, 1);
+			assert.equal(intervals, 0);
+
+			// A quick app switch within a minute reads nothing.
+			now += 5_000;
+			onVisible();
+			await settle();
+			assert.equal(reads, 1);
+
+			// Hidden pages read nothing; coming back on screen reads once.
+			globalThis.document.visibilityState = 'hidden';
+			comeBack();
+			await settle();
+			assert.equal(reads, 1);
+			globalThis.document.visibilityState = 'visible';
+			comeBack();
+			await settle();
+			assert.equal(reads, 2);
+
+			// After a client-side nav off the menu, coming back reads nothing.
+			globalThis.window.location.pathname = '/wizard';
+			comeBack();
+			await settle();
+			assert.equal(reads, 2);
+			startMenuStockPolling();
+			await settle();
+			assert.equal(reads, 2);
+
+			// Back on a menu page: one read for that open.
+			globalThis.window.location.pathname = '/drink';
+			now += 60_000;
+			startMenuStockPolling();
+			await settle();
+			assert.equal(reads, 3);
+			globalThis.window.location.pathname = '/food';
 		});
 
 		// Sample labels are client-side only, so they can't be checked by the

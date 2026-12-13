@@ -80,5 +80,34 @@
 			"destination": "/dnd",
 			"permanent": true
 		}
+	],
+	"headers": [
+		{
+			"source": "/fonts/(.*)",
+			"headers": [
+				{
+					"key": "Cache-Control",
+					"value": "public, max-age=2592000"
+				}
+			]
+		},
+		{
+			"source": "/(icon\\.png|favicon\\.ico|apple-touch-icon\\.png|site\\.webmanifest)",
+			"headers": [
+				{
+					"key": "Cache-Control",
+					"value": "public, max-age=86400"
+				}
+			]
+		},
+		{
+			"source": "/redesign/(.*)",
+			"headers": [
+				{
+					"key": "Cache-Control",
+					"value": "public, max-age=86400"
+				}
+			]
+		}
 	]
 }
